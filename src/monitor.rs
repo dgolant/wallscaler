@@ -89,12 +89,13 @@ pub fn run_daemon(base_path: PathBuf) -> Result<(), String> {
         println!("Listening for display configuration changes...");
         println!("Press Ctrl+C to stop");
 
-        let run_loop = NSRunLoop::currentRunLoop();
+        let run_loop: id = NSRunLoop::currentRunLoop();
         loop {
+            let distant_future: id = msg_send![class!(NSDate), distantFuture];
             let _: () = msg_send![
                 run_loop,
                 runMode: NSDefaultRunLoopMode
-                beforeDate: msg_send![class!(NSDate), distantFuture]
+                beforeDate: distant_future
             ];
         }
     }
