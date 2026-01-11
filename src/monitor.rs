@@ -1,5 +1,5 @@
 use crate::display::get_primary_display_aspect_ratio;
-use crate::wallpaper::set_wallpaper_folder;
+use crate::wallpaper::set_wallpaper_folder_with_rotation;
 use cocoa::appkit::{NSApp, NSApplication, NSApplicationActivationPolicyAccessory};
 use cocoa::base::{id, nil};
 use cocoa::foundation::{NSAutoreleasePool, NSDefaultRunLoopMode, NSRunLoop, NSString};
@@ -16,6 +16,8 @@ static ROTATION_ENABLED: Mutex<bool> = Mutex::new(true);
 
 pub fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
     let use_standard = *USE_STANDARD_RATIOS.lock().unwrap();
+    let interval = *ROTATION_INTERVAL.lock().unwrap();
+
     let aspect_ratio = get_primary_display_aspect_ratio(use_standard)
         .ok_or("Failed to detect primary display")?;
 
@@ -24,7 +26,7 @@ pub fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
     let wallpaper_dir = base_path.join(&aspect_ratio);
     println!("Setting wallpaper directory: {}", wallpaper_dir.display());
 
-    set_wallpaper_folder(&wallpaper_dir)?;
+    set_wallpaper_folder_with_rotation(&wallpaper_dir, interval)?;
 
     println!("Wallpaper updated successfully");
 
@@ -91,41 +93,17 @@ pub fn run_daemon(_base_path: PathBuf) -> Result<(), String> {
         ];
 
         println!("Listening for display configuration changes...");
-
-        let rotation_enabled = *ROTATION_ENABLED.lock().unwrap();
-        let interval = *ROTATION_INTERVAL.lock().unwrap();
-
-        if rotation_enabled {
-            println!("Wallpaper rotation active (every {} seconds)", interval);
-        }
+        println!("macOS will handle wallpaper rotation automatically");
         println!("Press Ctrl+C to stop");
 
         let run_loop: id = NSRunLoop::currentRunLoop();
         loop {
-            let wake_date: id = if rotation_enabled {
-                // Wake up after interval seconds to rotate wallpaper
-                msg_send![class!(NSDate), dateWithTimeIntervalSinceNow: interval as f64]
-            } else {
-                // No rotation, wait forever
-                msg_send![class!(NSDate), distantFuture]
-            };
-
+            let distant_future: id = msg_send![class!(NSDate), distantFuture];
             let _: () = msg_send![
                 run_loop,
                 runMode: NSDefaultRunLoopMode
-                beforeDate: wake_date
+                beforeDate: distant_future
             ];
-
-            // When we wake up, rotate wallpaper if enabled
-            if rotation_enabled {
-                if let Ok(guard) = WALLPAPER_BASE_PATH.lock() {
-                    if let Some(base_path) = guard.as_ref() {
-                        if let Err(e) = update_wallpaper(base_path) {
-                            eprintln!("Error rotating wallpaper: {}", e);
-                        }
-                    }
-                }
-            }
         }
     }
 }

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 use std::fs;
+use crate::wallpaper_native;
 
 fn get_random_image_from_folder(folder_path: &PathBuf) -> Result<PathBuf, String> {
     let entries = fs::read_dir(folder_path)
@@ -37,7 +38,20 @@ fn get_random_image_from_folder(folder_path: &PathBuf) -> Result<PathBuf, String
     Ok(images[index].clone())
 }
 
-pub fn set_wallpaper_folder(folder_path: &PathBuf) -> Result<(), String> {
+pub fn set_wallpaper_folder_with_rotation(folder_path: &PathBuf, interval_seconds: u64) -> Result<(), String> {
+    // Try the native approach first - this properly sets rotation in preferences
+    match wallpaper_native::set_wallpaper_folder_native(folder_path, interval_seconds) {
+        Ok(_) => return Ok(()),
+        Err(e) => {
+            eprintln!("Native approach failed: {}, falling back to AppleScript", e);
+        }
+    }
+
+    // Fallback to AppleScript approach
+    set_wallpaper_folder_applescript(folder_path)
+}
+
+fn set_wallpaper_folder_applescript(folder_path: &PathBuf) -> Result<(), String> {
     if !folder_path.exists() {
         return Err(format!(
             "Wallpaper folder does not exist: {}",

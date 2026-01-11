@@ -1,6 +1,7 @@
 mod display;
 mod monitor;
 mod wallpaper;
+mod wallpaper_native;
 
 use clap::Parser;
 use std::path::PathBuf;
