@@ -13,7 +13,7 @@ pub fn get_aspect_ratio_string(width: u64, height: u64) -> String {
     let divisor = gcd(width, height);
     let w = width / divisor;
     let h = height / divisor;
-    format!("{}:{}", w, h)
+    format!("{}x{}", w, h)
 }
 
 pub fn get_primary_display_aspect_ratio() -> Option<String> {
@@ -46,22 +46,22 @@ mod tests {
 
     #[test]
     fn test_get_aspect_ratio_string() {
-        assert_eq!(get_aspect_ratio_string(1920, 1080), "16:9");
-        assert_eq!(get_aspect_ratio_string(2560, 1600), "8:5");
-        assert_eq!(get_aspect_ratio_string(3840, 2160), "16:9");
-        assert_eq!(get_aspect_ratio_string(3440, 1440), "43:18");
-        assert_eq!(get_aspect_ratio_string(2560, 1440), "16:9");
-        assert_eq!(get_aspect_ratio_string(1920, 1200), "8:5");
+        assert_eq!(get_aspect_ratio_string(1920, 1080), "16x9");
+        assert_eq!(get_aspect_ratio_string(2560, 1600), "8x5");
+        assert_eq!(get_aspect_ratio_string(3840, 2160), "16x9");
+        assert_eq!(get_aspect_ratio_string(3440, 1440), "43x18");
+        assert_eq!(get_aspect_ratio_string(2560, 1440), "16x9");
+        assert_eq!(get_aspect_ratio_string(1920, 1200), "8x5");
     }
 
     #[test]
     fn test_common_aspect_ratios() {
-        assert_eq!(get_aspect_ratio_string(1024, 768), "4:3");
-        assert_eq!(get_aspect_ratio_string(1280, 800), "8:5");
-        assert_eq!(get_aspect_ratio_string(1366, 768), "683:384");
-        assert_eq!(get_aspect_ratio_string(1600, 900), "16:9");
-        assert_eq!(get_aspect_ratio_string(1680, 1050), "8:5");
-        assert_eq!(get_aspect_ratio_string(1920, 1080), "16:9");
-        assert_eq!(get_aspect_ratio_string(2560, 1080), "64:27");
+        assert_eq!(get_aspect_ratio_string(1024, 768), "4x3");
+        assert_eq!(get_aspect_ratio_string(1280, 800), "8x5");
+        assert_eq!(get_aspect_ratio_string(1366, 768), "683x384");
+        assert_eq!(get_aspect_ratio_string(1600, 900), "16x9");
+        assert_eq!(get_aspect_ratio_string(1680, 1050), "8x5");
+        assert_eq!(get_aspect_ratio_string(1920, 1080), "16x9");
+        assert_eq!(get_aspect_ratio_string(2560, 1080), "64x27");
     }
 }

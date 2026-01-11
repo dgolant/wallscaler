@@ -13,7 +13,7 @@ Wallscaler monitors your display configuration and automatically updates your de
 ## How It Works
 
 1. Detects the primary display's resolution
-2. Calculates the simplified aspect ratio (e.g., 16:9, 16:10, 21:9)
+2. Calculates the simplified aspect ratio (e.g., 16x9, 16x10, 21x9)
 3. Sets the wallpaper directory to `<base_path>/<aspect_ratio>/`
 4. Listens for display configuration changes
 5. Automatically updates wallpaper when displays are connected/disconnected
@@ -47,14 +47,14 @@ Organize your wallpapers in subdirectories named by aspect ratio:
 
 ```
 /path/to/wallpapers/
-├── 16:9/
+├── 16x9/
 │   ├── wallpaper1.jpg
 │   ├── wallpaper2.jpg
 │   └── ...
-├── 16:10/
+├── 16x10/
 │   ├── wallpaper1.jpg
 │   └── ...
-└── 21:9/
+└── 21x9/
     ├── wallpaper1.jpg
     └── ...
 ```
@@ -67,8 +67,8 @@ If you have wallpapers in `~/Pictures/Wallpapers`:
 ./target/release/wallscaler ~/Pictures/Wallpapers
 ```
 
-When your MacBook Pro (16:10) is open, wallpapers from `~/Pictures/Wallpapers/16:10/` will be used.
-When connected to an external monitor (16:9), wallpapers automatically switch to `~/Pictures/Wallpapers/16:9/`.
+When your MacBook Pro (16x10) is open, wallpapers from `~/Pictures/Wallpapers/16x10/` will be used.
+When connected to an external monitor (16x9), wallpapers automatically switch to `~/Pictures/Wallpapers/16x9/`.
 
 ## Running as a Background Service
 
@@ -125,11 +125,11 @@ You can modify these settings in the `set_wallpaper_folder()` function in `src/m
 
 ### "Wallpaper folder does not exist" error
 
-Ensure the subdirectory for your display's aspect ratio exists. For example, if your display is 2560x1600 (16:10), you need a `16:10/` subdirectory.
+Ensure the subdirectory for your display's aspect ratio exists. For example, if your display is 2560x1600 (16x10), you need a `16x10/` subdirectory.
 
 To check your display's aspect ratio, run the daemon once and check the output:
 ```
-Primary display aspect ratio: 16:10
+Primary display aspect ratio: 16x10
 ```
 
 ### Wallpaper not updating
