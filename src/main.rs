@@ -1,7 +1,14 @@
 use clap::Parser;
+use cocoa::appkit::{NSApp, NSApplication, NSApplicationActivationPolicyAccessory};
+use cocoa::base::{id, nil};
+use cocoa::foundation::{NSAutoreleasePool, NSDefaultRunLoopMode, NSRunLoop, NSString};
 use core_graphics::display::{CGDisplay, CGMainDisplayID};
+use objc::declare::ClassDecl;
+use objc::runtime::{Class, Object, Sel};
+use objc::{class, msg_send, sel, sel_impl};
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Mutex;
 
 #[derive(Parser, Debug)]
 #[command(name = "wallscaler")]
@@ -90,6 +97,8 @@ fn set_wallpaper_folder(folder_path: &PathBuf) -> Result<(), String> {
     Ok(())
 }
 
+static WALLPAPER_BASE_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+
 fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
     let aspect_ratio = get_primary_display_aspect_ratio()
         .ok_or("Failed to detect primary display")?;
@@ -106,6 +115,79 @@ fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
     Ok(())
 }
 
+extern "C" fn screen_changed_callback(_this: &Object, _cmd: Sel, _notification: id) {
+    println!("Display configuration changed, updating wallpaper...");
+
+    if let Ok(guard) = WALLPAPER_BASE_PATH.lock() {
+        if let Some(base_path) = guard.as_ref() {
+            if let Err(e) = update_wallpaper(base_path) {
+                eprintln!("Error updating wallpaper: {}", e);
+            }
+        }
+    }
+}
+
+fn register_display_change_listener() -> Result<(), String> {
+    unsafe {
+        let superclass = class!(NSObject);
+        let mut decl = ClassDecl::new("DisplayChangeObserver", superclass)
+            .ok_or("Failed to create class declaration")?;
+
+        decl.add_method(
+            sel!(screenParametersChanged:),
+            screen_changed_callback as extern "C" fn(&Object, Sel, id),
+        );
+
+        decl.register();
+
+        Ok(())
+    }
+}
+
+fn run_daemon(base_path: PathBuf) -> Result<(), String> {
+    unsafe {
+        let _pool = NSAutoreleasePool::new(nil);
+
+        let app = NSApp();
+        app.setActivationPolicy_(NSApplicationActivationPolicyAccessory);
+
+        register_display_change_listener()?;
+
+        let observer_class = Class::get("DisplayChangeObserver")
+            .ok_or("Failed to get observer class")?;
+        let observer: id = msg_send![observer_class, new];
+
+        let notification_center: id = msg_send![
+            class!(NSWorkspace),
+            sharedWorkspace
+        ];
+        let notification_center: id = msg_send![notification_center, notificationCenter];
+
+        let notification_name = NSString::alloc(nil)
+            .init_str("NSApplicationDidChangeScreenParametersNotification");
+
+        let _: () = msg_send![
+            notification_center,
+            addObserver: observer
+            selector: sel!(screenParametersChanged:)
+            name: notification_name
+            object: nil
+        ];
+
+        println!("Listening for display configuration changes...");
+        println!("Press Ctrl+C to stop");
+
+        let run_loop = NSRunLoop::currentRunLoop();
+        loop {
+            let _: () = msg_send![
+                run_loop,
+                runMode: NSDefaultRunLoopMode
+                beforeDate: msg_send![class!(NSDate), distantFuture]
+            ];
+        }
+    }
+}
+
 fn main() {
     let args = Args::parse();
 
@@ -114,6 +196,16 @@ fn main() {
 
     if let Err(e) = update_wallpaper(&args.wallpaper_path) {
         eprintln!("Error updating wallpaper: {}", e);
+        std::process::exit(1);
+    }
+
+    {
+        let mut path_guard = WALLPAPER_BASE_PATH.lock().unwrap();
+        *path_guard = Some(args.wallpaper_path.clone());
+    }
+
+    if let Err(e) = run_daemon(args.wallpaper_path) {
+        eprintln!("Daemon error: {}", e);
         std::process::exit(1);
     }
 }
