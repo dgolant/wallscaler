@@ -1,6 +1,7 @@
 use clap::Parser;
 use core_graphics::display::{CGDisplay, CGMainDisplayID};
 use std::path::PathBuf;
+use std::process::Command;
 
 #[derive(Parser, Debug)]
 #[command(name = "wallscaler")]
@@ -42,17 +43,77 @@ fn get_primary_display_aspect_ratio() -> Option<String> {
     }
 }
 
+fn set_wallpaper_folder(folder_path: &PathBuf) -> Result<(), String> {
+    if !folder_path.exists() {
+        return Err(format!(
+            "Wallpaper folder does not exist: {}",
+            folder_path.display()
+        ));
+    }
+
+    if !folder_path.is_dir() {
+        return Err(format!(
+            "Path is not a directory: {}",
+            folder_path.display()
+        ));
+    }
+
+    let folder_str = folder_path
+        .to_str()
+        .ok_or("Invalid path encoding")?;
+
+    let script = format!(
+        r#"
+        tell application "System Events"
+            tell every desktop
+                set picture rotation to 1
+                set pictures folder to POSIX file "{}"
+                set random order to true
+                set change interval to 1800
+            end tell
+        end tell
+        "#,
+        folder_str
+    );
+
+    let output = Command::new("osascript")
+        .arg("-e")
+        .arg(&script)
+        .output()
+        .map_err(|e| format!("Failed to execute osascript: {}", e))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("AppleScript error: {}", stderr));
+    }
+
+    Ok(())
+}
+
+fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
+    let aspect_ratio = get_primary_display_aspect_ratio()
+        .ok_or("Failed to detect primary display")?;
+
+    println!("Primary display aspect ratio: {}", aspect_ratio);
+
+    let wallpaper_dir = base_path.join(&aspect_ratio);
+    println!("Setting wallpaper directory: {}", wallpaper_dir.display());
+
+    set_wallpaper_folder(&wallpaper_dir)?;
+
+    println!("Wallpaper updated successfully");
+
+    Ok(())
+}
+
 fn main() {
     let args = Args::parse();
 
     println!("Wallscaler daemon starting...");
     println!("Wallpaper base path: {}", args.wallpaper_path.display());
 
-    if let Some(aspect_ratio) = get_primary_display_aspect_ratio() {
-        println!("Primary display aspect ratio: {}", aspect_ratio);
-        let wallpaper_dir = args.wallpaper_path.join(&aspect_ratio);
-        println!("Target wallpaper directory: {}", wallpaper_dir.display());
-    } else {
-        eprintln!("Failed to detect primary display");
+    if let Err(e) = update_wallpaper(&args.wallpaper_path) {
+        eprintln!("Error updating wallpaper: {}", e);
+        std::process::exit(1);
     }
 }
