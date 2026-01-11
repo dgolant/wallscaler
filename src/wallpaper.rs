@@ -42,6 +42,21 @@ pub fn set_wallpaper_folder(folder_path: &PathBuf) -> Result<(), String> {
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+
+        if stderr.contains("-10000") || stderr.contains("AppleEvent handler failed") {
+            return Err(format!(
+                "AppleScript permission denied.\n\
+                \n\
+                To fix this:\n\
+                1. Open System Settings > Privacy & Security > Automation\n\
+                2. Find your Terminal app in the list\n\
+                3. Enable access to 'System Events'\n\
+                \n\
+                Original error: {}",
+                stderr
+            ));
+        }
+
         return Err(format!("AppleScript error: {}", stderr));
     }
 
