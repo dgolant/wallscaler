@@ -11,6 +11,8 @@ use std::sync::Mutex;
 
 static WALLPAPER_BASE_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
 static USE_STANDARD_RATIOS: Mutex<bool> = Mutex::new(false);
+static ROTATION_INTERVAL: Mutex<u64> = Mutex::new(900); // 15 minutes default
+static ROTATION_ENABLED: Mutex<bool> = Mutex::new(true);
 
 pub fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
     let use_standard = *USE_STANDARD_RATIOS.lock().unwrap();
@@ -58,7 +60,7 @@ fn register_display_change_listener() -> Result<(), String> {
     }
 }
 
-pub fn run_daemon(base_path: PathBuf) -> Result<(), String> {
+pub fn run_daemon(_base_path: PathBuf) -> Result<(), String> {
     unsafe {
         let _pool = NSAutoreleasePool::new(nil);
 
@@ -89,16 +91,41 @@ pub fn run_daemon(base_path: PathBuf) -> Result<(), String> {
         ];
 
         println!("Listening for display configuration changes...");
+
+        let rotation_enabled = *ROTATION_ENABLED.lock().unwrap();
+        let interval = *ROTATION_INTERVAL.lock().unwrap();
+
+        if rotation_enabled {
+            println!("Wallpaper rotation active (every {} seconds)", interval);
+        }
         println!("Press Ctrl+C to stop");
 
         let run_loop: id = NSRunLoop::currentRunLoop();
         loop {
-            let distant_future: id = msg_send![class!(NSDate), distantFuture];
+            let wake_date: id = if rotation_enabled {
+                // Wake up after interval seconds to rotate wallpaper
+                msg_send![class!(NSDate), dateWithTimeIntervalSinceNow: interval as f64]
+            } else {
+                // No rotation, wait forever
+                msg_send![class!(NSDate), distantFuture]
+            };
+
             let _: () = msg_send![
                 run_loop,
                 runMode: NSDefaultRunLoopMode
-                beforeDate: distant_future
+                beforeDate: wake_date
             ];
+
+            // When we wake up, rotate wallpaper if enabled
+            if rotation_enabled {
+                if let Ok(guard) = WALLPAPER_BASE_PATH.lock() {
+                    if let Some(base_path) = guard.as_ref() {
+                        if let Err(e) = update_wallpaper(base_path) {
+                            eprintln!("Error rotating wallpaper: {}", e);
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -111,6 +138,14 @@ pub fn set_base_path(path: PathBuf) {
 pub fn set_use_standard_ratios(use_standard: bool) {
     let mut flag_guard = USE_STANDARD_RATIOS.lock().unwrap();
     *flag_guard = use_standard;
+}
+
+pub fn set_rotation_config(interval_seconds: u64, disabled: bool) {
+    let mut interval_guard = ROTATION_INTERVAL.lock().unwrap();
+    *interval_guard = interval_seconds;
+
+    let mut enabled_guard = ROTATION_ENABLED.lock().unwrap();
+    *enabled_guard = !disabled;
 }
 
 #[cfg(test)]
