@@ -41,6 +41,25 @@ The binary will be at `target/release/wallscaler`
 
 Replace `/path/to/wallpapers` with the base directory containing your wallpaper subdirectories.
 
+### Standard Aspect Ratios
+
+By default, wallscaler uses the exact simplified aspect ratio (e.g., 1366x768 becomes 683x384). To round to the nearest standard aspect ratio instead, use the `--standard` flag:
+
+```bash
+./target/release/wallscaler --standard /path/to/wallpapers
+# or use the short form
+./target/release/wallscaler -s /path/to/wallpapers
+```
+
+Standard aspect ratios supported:
+- **4x3** - Classic monitors (1024x768, 1600x1200)
+- **16x10** - MacBook Pro, some laptops (1280x800, 1680x1050, 2560x1600)
+- **16x9** - Most modern displays (1920x1080, 2560x1440, 3840x2160)
+- **21x9** - Ultrawide monitors (2560x1080, 3440x1440)
+- **32x9** - Super ultrawide monitors (5120x1440)
+
+This is useful when you have displays with unusual exact ratios but want to use common wallpaper sets.
+
 ### Directory Structure
 
 Organize your wallpapers in subdirectories named by aspect ratio:
@@ -86,6 +105,7 @@ To run wallscaler automatically at login, create a launchd plist:
     <key>ProgramArguments</key>
     <array>
         <string>/path/to/wallscaler</string>
+        <string>--standard</string>
         <string>/path/to/your/wallpapers</string>
     </array>
     <key>RunAtLoad</key>
@@ -99,6 +119,8 @@ To run wallscaler automatically at login, create a launchd plist:
 </dict>
 </plist>
 ```
+
+**Note:** The `--standard` flag is optional. Remove it from the `ProgramArguments` array if you want to use exact aspect ratios.
 
 2. Load the service:
 

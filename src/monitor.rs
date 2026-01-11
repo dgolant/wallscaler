@@ -10,9 +10,11 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 static WALLPAPER_BASE_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+static USE_STANDARD_RATIOS: Mutex<bool> = Mutex::new(false);
 
 pub fn update_wallpaper(base_path: &PathBuf) -> Result<(), String> {
-    let aspect_ratio = get_primary_display_aspect_ratio()
+    let use_standard = *USE_STANDARD_RATIOS.lock().unwrap();
+    let aspect_ratio = get_primary_display_aspect_ratio(use_standard)
         .ok_or("Failed to detect primary display")?;
 
     println!("Primary display aspect ratio: {}", aspect_ratio);
@@ -104,6 +106,11 @@ pub fn run_daemon(base_path: PathBuf) -> Result<(), String> {
 pub fn set_base_path(path: PathBuf) {
     let mut path_guard = WALLPAPER_BASE_PATH.lock().unwrap();
     *path_guard = Some(path);
+}
+
+pub fn set_use_standard_ratios(use_standard: bool) {
+    let mut flag_guard = USE_STANDARD_RATIOS.lock().unwrap();
+    *flag_guard = use_standard;
 }
 
 #[cfg(test)]

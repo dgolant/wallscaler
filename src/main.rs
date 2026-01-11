@@ -11,6 +11,13 @@ use std::path::PathBuf;
 struct Args {
     #[arg(help = "Base path containing wallpaper subdirectories organized by aspect ratio")]
     wallpaper_path: PathBuf,
+
+    #[arg(
+        short = 's',
+        long = "standard",
+        help = "Round aspect ratios to nearest standard (16x9, 16x10, 4x3, 21x9, 32x9)"
+    )]
+    use_standard: bool,
 }
 
 fn main() {
@@ -18,6 +25,11 @@ fn main() {
 
     println!("Wallscaler daemon starting...");
     println!("Wallpaper base path: {}", args.wallpaper_path.display());
+    if args.use_standard {
+        println!("Using standard aspect ratios (16x9, 16x10, 4x3, 21x9, 32x9)");
+    }
+
+    monitor::set_use_standard_ratios(args.use_standard);
 
     if let Err(e) = monitor::update_wallpaper(&args.wallpaper_path) {
         eprintln!("Error updating wallpaper: {}", e);
