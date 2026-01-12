@@ -14,41 +14,58 @@ Wallscaler monitors your display configuration and automatically updates your de
 
 1. Detects the primary display's resolution
 2. Calculates the simplified aspect ratio (e.g., 16x9, 16x10, 21x9)
-3. Sets the wallpaper directory to `<base_path>/<aspect_ratio>/`
-4. Listens for display configuration changes
-5. Automatically updates wallpaper when displays are connected/disconnected
+3. Adds the wallpaper directory to macOS System Settings as a folder source
+4. Automatically sets it as the active wallpaper
+5. Listens for display configuration changes
+6. Automatically updates wallpaper when displays are connected/disconnected
 
 ## Prerequisites
 
-- macOS
-- Rust toolchain (to build from source)
+- macOS 13 (Ventura) or later
+- Swift 5.9 or later (to build from source)
 
 ## Building
 
 ```bash
-cargo build --release
+swift build --configuration release
 ```
 
-The binary will be at `target/release/wallscaler`
+The binary will be at `.build/release/wallscaler`
 
 ## Usage
 
 ### Basic Usage
 
 ```bash
-./target/release/wallscaler /path/to/wallpapers
+.build/release/wallscaler /path/to/wallpapers
 ```
 
 Replace `/path/to/wallpapers` with the base directory containing your wallpaper subdirectories.
+
+### Options
+
+```bash
+wallscaler [OPTIONS] <WALLPAPER_PATH>
+
+Arguments:
+  <WALLPAPER_PATH>  Base path containing wallpaper subdirectories organized by aspect ratio
+
+Options:
+  -s, --standard           Round aspect ratios to nearest standard (16x9, 16x10, 4x3, 21x9, 32x9)
+  -i, --interval <SECONDS> Wallpaper rotation interval in seconds (default: 900)
+  -r, --no-rotate          Disable automatic wallpaper rotation
+  -m, --scaling <MODE>     Wallpaper scaling mode: fill, fit, stretch, center, tile (default: center)
+  -h, --help               Print help
+```
 
 ### Standard Aspect Ratios
 
 By default, wallscaler uses the exact simplified aspect ratio (e.g., 1366x768 becomes 683x384). To round to the nearest standard aspect ratio instead, use the `--standard` flag:
 
 ```bash
-./target/release/wallscaler --standard /path/to/wallpapers
+.build/release/wallscaler --standard /path/to/wallpapers
 # or use the short form
-./target/release/wallscaler -s /path/to/wallpapers
+.build/release/wallscaler -s /path/to/wallpapers
 ```
 
 Standard aspect ratios supported:
@@ -59,6 +76,35 @@ Standard aspect ratios supported:
 - **32x9** - Super ultrawide monitors (5120x1440)
 
 This is useful when you have displays with unusual exact ratios but want to use common wallpaper sets.
+
+### Rotation Interval
+
+Specify how often wallpapers should rotate:
+
+```bash
+.build/release/wallscaler -i 60 ~/Pictures/Wallpapers  # Rotate every 60 seconds
+.build/release/wallscaler -i 300 ~/Pictures/Wallpapers # Rotate every 5 minutes
+```
+
+**Note:** The interval parameter is currently advisory only. On macOS 26 (Sequoia), the rotation interval must be set manually in System Settings after the folder is added. The daemon will automatically add the folder and set it as active, but you'll need to configure your preferred rotation interval through the System Settings UI. This is a limitation of the macOS wallpaper API - the interval setting is not accessible programmatically.
+
+### Scaling Mode
+
+Control how wallpapers are displayed on your screen:
+
+```bash
+.build/release/wallscaler -m center ~/Pictures/Wallpapers  # Center image without scaling (default)
+.build/release/wallscaler -m fill ~/Pictures/Wallpapers    # Scale to fill screen, may crop
+.build/release/wallscaler -m fit ~/Pictures/Wallpapers     # Scale to fit, letterboxing if needed
+.build/release/wallscaler -m stretch ~/Pictures/Wallpapers # Stretch to fill, may distort
+```
+
+Available modes:
+- **center** (default) - Display image at original size, centered
+- **fill** - Scale proportionally to fill the screen, cropping if necessary
+- **fit** - Scale proportionally to fit within the screen, adding letterboxing if necessary
+- **stretch** - Scale non-proportionally to fill the screen exactly (may distort aspect ratio)
+- **tile** - Tile the image (note: limited support, falls back to center)
 
 ### Directory Structure
 
@@ -83,11 +129,18 @@ Organize your wallpapers in subdirectories named by aspect ratio:
 If you have wallpapers in `~/Pictures/Wallpapers`:
 
 ```bash
-./target/release/wallscaler ~/Pictures/Wallpapers
+.build/release/wallscaler -s -m center ~/Pictures/Wallpapers
 ```
 
-When your MacBook Pro (16x10) is open, wallpapers from `~/Pictures/Wallpapers/16x10/` will be used.
-When connected to an external monitor (16x9), wallpapers automatically switch to `~/Pictures/Wallpapers/16x9/`.
+When your MacBook Pro (16x10) is open, wallpapers from `~/Pictures/Wallpapers/16x10/` will be used and centered on screen.
+When connected to an external monitor (16x9 or 21x9), wallpapers automatically switch to the appropriate directory.
+
+## macOS Version Compatibility
+
+Wallscaler automatically detects your macOS version and uses the appropriate API:
+
+- **macOS 26+ (Sequoia)**: Uses the modern wallpaper extension system with full sandbox support
+- **macOS 15 and earlier**: Uses legacy desktop preferences system
 
 ## Running as a Background Service
 
@@ -104,7 +157,7 @@ To run wallscaler automatically at login, create a launchd plist:
     <string>com.wallscaler</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/path/to/wallscaler</string>
+        <string>/path/to/.build/release/wallscaler</string>
         <string>--standard</string>
         <string>/path/to/your/wallpapers</string>
     </array>
@@ -134,15 +187,6 @@ launchctl load ~/Library/LaunchAgents/com.wallscaler.plist
 launchctl unload ~/Library/LaunchAgents/com.wallscaler.plist
 ```
 
-## Wallpaper Settings
-
-Wallscaler configures your wallpapers with:
-- Picture rotation enabled
-- Random order
-- Change interval: 30 minutes (1800 seconds)
-
-You can modify these settings in the `set_wallpaper_folder()` function in `src/main.rs`.
-
 ## Troubleshooting
 
 ### "Wallpaper folder does not exist" error
@@ -154,11 +198,29 @@ To check your display's aspect ratio, run the daemon once and check the output:
 Primary display aspect ratio: 16x10
 ```
 
-### Wallpaper not updating
+### Wallpaper folder appears but isn't active
 
-- Check that System Preferences > Security & Privacy allows the terminal or application running wallscaler to control your computer
+The first time you run wallscaler, it will add the folder to System Settings and automatically set it as active. If it's not active:
+
+1. Open System Settings > Desktop & Screen Saver (or Wallpaper)
+2. Click on the folder to select it
+3. Set your preferred rotation interval
+
+### Rotation interval not being set
+
+On macOS 26+, the rotation interval cannot be set programmatically due to API limitations. After wallscaler adds the folder, you need to manually set the interval in System Settings. This only needs to be done once per folder - the setting will persist.
+
+### Wallpaper not updating when displays change
+
+- Check that System Settings > Privacy & Security allows Terminal or your application to control your computer
 - Verify the wallpaper directories contain image files
 - Check logs if running as a service: `/tmp/wallscaler.log` and `/tmp/wallscaler.err`
+
+## Known Limitations
+
+- **Rotation Interval (macOS 26+)**: The wallpaper rotation interval cannot be set programmatically on macOS 26 (Sequoia) and must be configured manually in System Settings after the folder is added. This is due to limitations in the macOS wallpaper extension API.
+
+- **Resolution Changes**: Changing the resolution of the current display does not consistently trigger wallpaper folder updates. The notification system works reliably for display connect/disconnect events, but resolution changes on the same display may not always be detected or may not result in the wallpaper folder being switched. As a workaround, you can manually restart the daemon after changing display resolution.
 
 ## License
 
