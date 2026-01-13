@@ -16,8 +16,13 @@ Wallscaler monitors your display configuration and automatically updates your de
 2. Calculates the simplified aspect ratio (e.g., 16x9, 16x10, 21x9)
 3. Adds the wallpaper directory to macOS System Settings as a folder source
 4. Automatically sets it as the active wallpaper
-5. Listens for display configuration changes
-6. Automatically updates wallpaper when displays are connected/disconnected
+5. Monitors for display configuration changes using multiple detection mechanisms:
+   - NSApplication screen parameter notifications
+   - Core Graphics display reconfiguration callbacks
+6. Automatically updates wallpaper when:
+   - External displays are connected or disconnected
+   - Display resolution is changed
+   - The aspect ratio of the active display changes
 
 ## Prerequisites
 
@@ -219,8 +224,6 @@ On macOS 26+, the rotation interval cannot be set programmatically due to API li
 ## Known Limitations
 
 - **Rotation Interval (macOS 26+)**: The wallpaper rotation interval cannot be set programmatically on macOS 26 (Sequoia) and must be configured manually in System Settings after the folder is added. This is due to limitations in the macOS wallpaper extension API.
-
-- **Resolution Changes**: Changing the resolution of the current display does not consistently trigger wallpaper folder updates. The notification system works reliably for display connect/disconnect events, but resolution changes on the same display may not always be detected or may not result in the wallpaper folder being switched. As a workaround, you can manually restart the daemon after changing display resolution.
 
 ## License
 
