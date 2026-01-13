@@ -225,6 +225,8 @@ On macOS 26+, the rotation interval cannot be set programmatically due to API li
 
 - **Rotation Interval (macOS 26+)**: The wallpaper rotation interval cannot be set programmatically on macOS 26 (Sequoia) and must be configured manually in System Settings after the folder is added. This is due to limitations in the macOS wallpaper extension API.
 
+- **Gray Screen During Folder Switch (macOS 26+)**: When switching between wallpaper folders (e.g., when connecting/disconnecting external displays or changing resolution), the wallpaper may briefly show as gray for 1-5 seconds. This occurs while WallpaperAgent restarts and loads the new folder. The duration is inconsistent and appears to be related to how quickly macOS services restart and process the new folder configuration. This is a known issue with the current implementation - contributions welcome if you have ideas for a smoother transition.
+
 ## License
 
 MIT
